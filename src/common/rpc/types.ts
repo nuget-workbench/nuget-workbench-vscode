@@ -142,6 +142,8 @@ export type GetInconsistentPackagesResponse = {
 
 export type GetVulnerablePackagesResponse = {
   Packages: VulnerablePackage[];
+  /** Names of feeds whose advisories could not be loaded: the scan is incomplete. */
+  FailedSources?: string[];
 };
 
 export type UpdateProjectResponse = {

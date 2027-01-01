@@ -46,4 +46,21 @@ suite('VulnerabilitiesView Component', () => {
         assert.strictEqual(rows[1].querySelector('.transitive-tag')?.textContent, 'transitive via Parent.A, Parent.B');
         assert.ok(rows[1].querySelector('.remediation')?.textContent?.includes('Update Parent.A or Parent.B, or add a direct reference to Deep.Pkg'));
     });
+
+    test('does not claim that nothing was found when a feed could not be checked', async () => {
+        const mock = registrations.hostApi as Partial<HostAPI>;
+        const text = () => view.shadowRoot?.textContent ?? '';
+
+        mock.getVulnerablePackages = async () => ok({ Packages: [], FailedSources: ['nuget.org'] });
+        await view.LoadVulnerablePackages();
+        await view.updateComplete;
+        assert.ok(!text().includes('No known vulnerabilities found'));
+        assert.ok(view.shadowRoot?.querySelector('[role="alert"]')?.textContent?.includes('nuget.org'));
+
+        mock.getVulnerablePackages = async () => ok({ Packages: [] });
+        await view.LoadVulnerablePackages();
+        await view.updateComplete;
+        assert.ok(text().includes('No known vulnerabilities found'));
+        assert.strictEqual(view.shadowRoot?.querySelector('[role="alert"]'), null);
+    });
 });

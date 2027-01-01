@@ -132,6 +132,7 @@ export class VulnerabilitiesView extends LitElement {
   @state() hasError: boolean = false;
   @state() errorText: string = "";
   @state() statusText: string = "";
+  @state() failedSources: string[] = [];
   @property({ attribute: false }) projectPaths: string[] = [];
 
   private loaded = false;
@@ -160,6 +161,7 @@ export class VulnerabilitiesView extends LitElement {
     this.errorText = "";
     this.statusText = "";
     this.packages = [];
+    this.failedSources = [];
 
     try {
       const result = await hostApi.getVulnerablePackages({
@@ -175,7 +177,9 @@ export class VulnerabilitiesView extends LitElement {
         this.packages = (result.value.Packages ?? []).map(
           (p) => new VulnerablePackageViewModel(p)
         );
-        this.emitCount(this.packages.length);
+        this.failedSources = result.value.FailedSources ?? [];
+        // No count rather than a reassuring 0 when a feed could not be checked
+        this.emitCount(this.packages.length === 0 && this.failedSources.length > 0 ? null : this.packages.length);
         this.statusText =
           this.packages.length > 0
             ? `${this.packages.length} vulnerabilit${this.packages.length !== 1 ? "ies" : "y"} found`
@@ -282,7 +286,7 @@ export class VulnerabilitiesView extends LitElement {
               </div>
             `
           : nothing}
-        ${!this.isLoading && this.packages.length === 0 && !this.hasError
+        ${!this.isLoading && this.packages.length === 0 && !this.hasError && this.failedSources.length === 0
           ? html`
               <div class="empty">
                 <span class="codicon codicon-shield"></span>
@@ -295,6 +299,15 @@ export class VulnerabilitiesView extends LitElement {
               <div class="error" role="alert">
                 <span class="codicon codicon-error"></span>
                 <span>Failed to scan for vulnerabilities${this.errorText ? `: ${this.errorText}` : ""}</span>
+                <button class="link-btn" @click=${() => this.LoadVulnerablePackages()}>Retry</button>
+              </div>
+            `
+          : nothing}
+        ${!this.isLoading && this.failedSources.length > 0
+          ? html`
+              <div class="error" role="alert">
+                <span class="codicon codicon-warning"></span>
+                <span>Scan incomplete: no vulnerability data from ${this.failedSources.join(", ")}</span>
                 <button class="link-btn" @click=${() => this.LoadVulnerablePackages()}>Retry</button>
               </div>
             `
