@@ -682,6 +682,7 @@ export function createHostAPI(): HostAPI {
         // Fetch vulnerability data from all sources
         const allVulnerabilities = new Map<string, VulnerabilityEntry[]>();
         const fetchErrors: string[] = [];
+        const failedSources: string[] = [];
         for (const source of sources) {
           try {
             const api = await nugetApiFactory.GetSourceApi(source.Url);
@@ -695,6 +696,8 @@ export function createHostAPI(): HostAPI {
           } catch (e) {
             Logger.warn(`getVulnerablePackages: Failed to fetch vulns from ${source.Url}`, e);
             fetchErrors.push(formatApiError(e));
+            // A local folder feed has no advisories to miss
+            if (/^https?:/i.test(source.Url)) failedSources.push(source.Name);
           }
         }
 
@@ -744,7 +747,7 @@ export function createHostAPI(): HostAPI {
         );
 
         Logger.info(`getVulnerablePackages: Found ${vulnerable.length} vulnerable packages`);
-        return ok({ Packages: vulnerable });
+        return ok({ Packages: vulnerable, ...(failedSources.length > 0 && { FailedSources: failedSources }) });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         Logger.error("getVulnerablePackages: Failed", err);

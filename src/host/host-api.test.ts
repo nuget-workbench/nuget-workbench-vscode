@@ -184,5 +184,27 @@ suite('HostAPI Tests', () => {
                 ['A.csproj:false', 'B.csproj:true']
             );
         });
+
+        test('names the feeds whose advisories could not be loaded', async () => {
+            sandbox.stub(Logger, 'warn');
+            sandbox.stub(NuGetConfigResolver, 'GetWorkspaceSources').resolves([
+                { Name: 'nuget.org', Url: 'https://api.nuget.org/v3/index.json' },
+                { Name: 'Private', Url: 'https://private/v3/index.json' },
+                { Name: 'Folder', Url: 'D:\\packages' },
+            ]);
+            sandbox.stub(vscode.workspace, 'findFiles').resolves([]);
+            sandbox.stub(nugetApiFactory, 'GetSourceApi').callsFake(async (url: string) => ({
+                GetVulnerabilitiesAsync: async () => {
+                    // A private feed usually publishes no advisories, a local folder cannot
+                    if (url === 'https://private/v3/index.json') return new Map();
+                    throw new Error('offline');
+                },
+            }) as any);
+
+            const result = await createHostAPI().getVulnerablePackages({});
+
+            assert.ok(result.ok);
+            assert.deepStrictEqual(result.value, { Packages: [], FailedSources: ['nuget.org'] });
+        });
     });
 });

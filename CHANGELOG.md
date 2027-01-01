@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: The vulnerability scan names the feeds it could not check instead of reporting "No known vulnerabilities found"
+
 ## 1.0.5 (2026-10-13)
 
 - feat: The view refreshes by itself when project files, `Directory.Packages.props`, `Directory.Build.props`, `NuGet.config` or the extension's settings change outside of it (e.g. after a `git checkout`)
