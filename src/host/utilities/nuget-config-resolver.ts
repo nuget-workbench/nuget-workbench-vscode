@@ -24,6 +24,8 @@ type ParsedConfigFile = {
   credentials: Map<string, { Username?: string; Password?: string }>;
   disabledSources: string[];
   clear: boolean;
+  /** <clear/> in disabledPackageSources: what files further away disable is enabled again. */
+  clearDisabled: boolean;
 };
 
 export type ResolvedConfig = {
@@ -295,6 +297,7 @@ export default class NuGetConfigResolver {
         credentials.set(name.toLowerCase(), cred);
       });
 
+      if (result.clearDisabled) disabledSources.clear();
       result.disabledSources.forEach(name => {
         disabledSources.add(name.toLowerCase());
       });
@@ -404,6 +407,7 @@ export default class NuGetConfigResolver {
     const credentials = new Map<string, { Username?: string; Password?: string }>();
     const disabledSources: string[] = [];
     let clear = false;
+    let clearDisabled = false;
 
     // Children are read in document order: a <clear/> also drops the <add> entries above it
     const sourceNodes = xpath.select("//packageSources/*[local-name()='add' or local-name()='clear']", document) as Node[];
@@ -425,8 +429,14 @@ export default class NuGetConfigResolver {
       }
     });
 
-    const disabledNodes = xpath.select("//disabledPackageSources/add", document) as Node[];
+    const disabledNodes = xpath.select("//disabledPackageSources/*[local-name()='add' or local-name()='clear']", document) as Node[];
     disabledNodes.forEach((node: any) => {
+      if (node.localName === "clear") {
+        clearDisabled = true;
+        disabledSources.length = 0;
+        return;
+      }
+
       const name = node.attributes?.getNamedItem("key")?.value;
       const disabled = node.attributes?.getNamedItem("value")?.value;
 
@@ -442,7 +452,7 @@ export default class NuGetConfigResolver {
         credentials.set(parsed.name, parsed.cred);
       }
     });
-    return { sources, credentials, disabledSources, clear };
+    return { sources, credentials, disabledSources, clear, clearDisabled };
   }
 
   private static ParseCredentialNode(sourceNode: Node & { nodeName: string }): {

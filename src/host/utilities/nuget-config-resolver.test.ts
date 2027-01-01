@@ -551,6 +551,37 @@ suite('NuGetConfigResolver Tests', () => {
             assert.ok(sources.find(s => s.Name === 'Internal'));
         });
 
+        test('Shows a source again when a closer nuget.config clears disabledPackageSources', async () => {
+            const repoDir = path.join(workspaceDir, 'repo');
+            fs.mkdirSync(repoDir);
+            writeConfig(workspaceDir, 'nuget.config', `
+                <configuration>
+                    <packageSources>
+                        <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+                    </packageSources>
+                    <disabledPackageSources>
+                        <add key="nuget.org" value="true" />
+                    </disabledPackageSources>
+                </configuration>
+            `);
+            writeConfig(repoDir, 'nuget.config', `
+                <configuration>
+                    <packageSources>
+                        <add key="Internal" value="http://internal" />
+                    </packageSources>
+                    <disabledPackageSources>
+                        <clear />
+                    </disabledPackageSources>
+                </configuration>
+            `);
+            vscodeGetConfigurationStub.returns({ get: () => undefined });
+
+            const names = async (dir: string) => (await NuGetConfigResolver.GetSources(dir, false)).map(s => s.Name);
+
+            assert.deepStrictEqual(await names(workspaceDir), []);
+            assert.deepStrictEqual(await names(repoDir), ['Internal', 'nuget.org']);
+        });
+
         test('Does not run password scripts when decoding is not requested', async () => {
             stubResolve([
                 { Name: 'SecureSource', Url: 'http://secure', Password: 'Encrypted' }

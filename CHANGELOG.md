@@ -3,6 +3,7 @@
 ## Unreleased
 
 - fix: The vulnerability scan names the feeds it could not check instead of reporting "No known vulnerabilities found"
+- fix: `<clear />` in `disabledPackageSources` of a `NuGet.config` enables sources again that a config further away disables
 
 ## 1.0.5 (2026-10-13)
 
